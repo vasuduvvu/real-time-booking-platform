@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Booking Platform — Live Demo</title>
+<style>
+  :root {
+    --bg: #0f1720;
+    --panel: #16212c;
+    --panel-border: #24333f;
+    --ink: #e6edf3;
+    --ink-dim: #8ba0b3;
+    --accent: #3ec9a7;
+    --accent-dim: #2a7d68;
+    --danger: #e0665a;
+    --warn: #d9a441;
+    --mono: "SF Mono", "Roboto Mono", ui-monospace, monospace;
+    --sans: -apple-system, "Segoe UI", Inter, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); min-height: 100vh; padding: 40px 24px 80px; }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; flex-wrap: wrap; gap: 12px; }
+  h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; margin: 0; }
+  .conn-status { font-family: var(--mono); font-size: 12px; color: var(--ink-dim); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-dim); transition: background 0.2s; }
+  .dot.live { background: var(--accent); box-shadow: 0 0 0 3px rgba(62,201,167,0.15); }
+  .subtitle { color: var(--ink-dim); font-size: 13.5px; margin: 0 0 32px; line-height: 1.5; }
+  .setup-row { display: flex; gap: 10px; margin-bottom: 28px; flex-wrap: wrap; }
+  input, select { background: var(--panel); border: 1px solid var(--panel-border); color: var(--ink); padding: 9px 12px; border-radius: 6px; font-family: var(--sans); font-size: 13.5px; }
+  input:focus, select:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+  button { background: var(--accent); color: #08201a; border: none; padding: 9px 16px; border-radius: 6px; font-weight: 600; font-size: 13.5px; cursor: pointer; transition: opacity 0.15s; }
+  button:hover { opacity: 0.88; }
+  button:disabled { opacity: 0.35; cursor: not-allowed; }
+  button.secondary { background: var(--panel); color: var(--ink); border: 1px solid var(--panel-border); }
+  button.danger { background: var(--danger); color: #2a0f0c; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .slot-card { background: var(--panel); border: 1px solid var(--panel-border); border-radius: 10px; padding: 18px 20px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; transition: border-color 0.3s, background 0.3s; }
+  .slot-card.just-updated { border-color: var(--accent); background: #16302a; }
+  .slot-info { flex: 1; min-width: 220px; }
+  .slot-time { font-weight: 600; font-size: 15px; }
+  .slot-meta { color: var(--ink-dim); font-size: 12.5px; font-family: var(--mono); margin-top: 4px; }
+  .capacity-bar { width: 140px; height: 6px; background: #0c141b; border-radius: 3px; overflow: hidden; margin-top: 8px; }
+  .capacity-fill { height: 100%; background: var(--accent); transition: width 0.4s ease; }
+  .capacity-fill.full { background: var(--danger); }
+  .slot-actions { display: flex; gap: 8px; }
+  .empty-state { color: var(--ink-dim); font-size: 13.5px; padding: 32px 0; text-align: center; border: 1px dashed var(--panel-border); border-radius: 10px; }
+  .log { margin-top: 32px; background: var(--panel); border: 1px solid var(--panel-border); border-radius: 10px; padding: 16px 18px; font-family: var(--mono); font-size: 12px; color: var(--ink-dim); max-height: 180px; overflow-y: auto; }
+  .log-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-dim); margin-bottom: 8px; }
+  .log-line { margin-bottom: 4px; }
+  .log-line.ok { color: var(--accent); }
+  .log-line.err { color: var(--danger); }
+  .tag { font-family: var(--mono); font-size: 11px; padding: 2px 7px; border-radius: 4px; background: rgba(62,201,167,0.12); color: var(--accent); }
+  .tag.full { background: rgba(224,102,90,0.12); color: var(--danger); }
+  .waitlist-box { margin-top: 10px; font-size: 12px; font-family: var(--mono); color: var(--warn); background: rgba(217,164,65,0.1); border: 1px solid rgba(217,164,65,0.25); border-radius: 6px; padding: 6px 10px; display: inline-block; }
+  .promo-banner { background: rgba(62,201,167,0.14); border: 1px solid var(--accent); color: var(--accent); border-radius: 8px; padding: 10px 14px; font-size: 13px; margin-bottom: 16px; animation: fadein 0.3s ease; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Booking Platform</h1>
+    <div class="conn-status"><span class="dot" id="connDot"></span><span id="connLabel">connecting…</span></div>
+  </header>
+  <p class="subtitle">Live demo — slot availability updates in real time over WebSocket as bookings happen. Conflict prevention is enforced by the API (optimistic locking), not by this page.</p>
+  <div class="setup-row">
+    <select id="userSelect"></select>
+    <button id="refreshBtn" class="secondary">Refresh slots</button>
+  </div>
+  <div id="promoBanner"></div>
+  <div id="slotsContainer"></div>
+  <div class="log">
+    <div class="log-title">Activity</div>
+    <div id="logLines"></div>
+  </div>
+</div>
+<script>
+const API = window.location.origin;
+const PROVIDER_ID = 1;
+let ws = null;
+let renderToken = 0;
+
+function log(msg, cls) {
+  const el = document.getElementById('logLines');
+  const line = document.createElement('div');
+  line.className = 'log-line' + (cls ? ' ' + cls : '');
+  line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  el.prepend(line);
+}
+function setConn(live) {
+  document.getElementById('connDot').classList.toggle('live', live);
+  document.getElementById('connLabel').textContent = live ? 'live' : 'connecting…';
+}
+function currentUserId() { return document.getElementById('userSelect').value; }
+function populateUsers() {
+  const sel = document.getElementById('userSelect');
+  sel.innerHTML = '';
+  for (let i = 1; i <= 10; i++) {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = `Test User ${i}`;
+    sel.appendChild(opt);
+  }
+}
+async function fetchSlots() {
+  try {
+    const res = await fetch(`${API}/providers/${PROVIDER_ID}/slots`);
+    const slots = await res.json();
+    await renderSlots(slots);
+  } catch (e) { log('Failed to load slots — is the API running?', 'err'); }
+}
+async function fetchWaitlist(slotId) {
+  try {
+    const res = await fetch(`${API}/slots/${slotId}/waitlist`);
+    return await res.json();
+  } catch (e) { return []; }
+}
+async function renderSlots(slots) {
+  const myToken = ++renderToken;
+  const container = document.getElementById('slotsContainer');
+
+  if (!slots.length) {
+    if (myToken !== renderToken) return;
+    container.innerHTML = `<div class="empty-state">No slots yet. Run <code>python seed_data.py</code>, then click Refresh.</div>`;
+    return;
+  }
+
+  const cards = [];
+  for (const slot of slots.sort((a, b) => a.id - b.id)) {
+    const waitlist = await fetchWaitlist(slot.id);
+    if (myToken !== renderToken) return;
+    cards.push(buildSlotCard(slot, waitlist));
+  }
+
+  if (myToken !== renderToken) return;
+  container.innerHTML = '';
+  cards.forEach(card => container.appendChild(card));
+}
+function buildSlotCard(slot, waitlist) {
+  const card = document.createElement('div');
+  card.className = 'slot-card';
+  card.id = `slot-${slot.id}`;
+  const pct = Math.min(100, Math.round((slot.booked_count / slot.capacity) * 100));
+  const full = slot.available <= 0;
+  const start = new Date(slot.start_time);
+  waitlist = waitlist || [];
+  const waitlistHtml = waitlist.length
+    ? `<div class="waitlist-box">Waitlist (${waitlist.length}): ${waitlist.map(w => `User ${w.user_id}`).join(', ')}</div>`
+    : '';
+  card.innerHTML = `
+    <div class="slot-info">
+      <div class="slot-time">${start.toLocaleString(undefined, { weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit' })}</div>
+      <div class="slot-meta">slot #${slot.id} &middot; ${slot.booked_count}/${slot.capacity} booked
+        <span class="tag ${full ? 'full' : ''}">${full ? 'FULL' : slot.available + ' open'}</span>
+      </div>
+      <div class="capacity-bar"><div class="capacity-fill ${full ? 'full' : ''}" style="width:${pct}%"></div></div>
+      ${waitlistHtml}
+    </div>
+    <div class="slot-actions">
+      <button ${full ? 'disabled' : ''} onclick="bookSlot(${slot.id})">Book</button>
+      <button class="secondary" ${!full ? 'disabled' : ''} onclick="joinWaitlist(${slot.id})">Join waitlist</button>
+    </div>`;
+  return card;
+}
+async function bookSlot(slotId) {
+  const userId = currentUserId();
+  try {
+    const res = await fetch(`${API}/bookings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slot_id: slotId, user_id: parseInt(userId) }) });
+    const data = await res.json();
+    if (res.ok) log(`User ${userId} booked slot ${slotId} — booking #${data.booking_id} (pending, confirm within 10 min)`, 'ok');
+    else log(`User ${userId} → slot ${slotId}: ${data.detail}`, 'err');
+  } catch (e) { log('Booking request failed — check the API is running', 'err'); }
+}
+async function joinWaitlist(slotId) {
+  const userId = currentUserId();
+  try {
+    const res = await fetch(`${API}/waitlist`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slot_id: slotId, user_id: parseInt(userId) }) });
+    const data = await res.json();
+    if (res.ok) log(`User ${userId} joined waitlist for slot ${slotId}`, 'ok');
+    else log(`Waitlist join failed: ${data.detail}`, 'err');
+  } catch (e) { log('Waitlist request failed', 'err'); }
+}
+function connectWebSocket() {
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const host = window.location.host || 'localhost:8000';
+  ws = new WebSocket(`${protocol}//${host}/ws/providers/${PROVIDER_ID}`);
+  ws.onopen = () => setConn(true);
+  ws.onclose = () => { setConn(false); setTimeout(connectWebSocket, 2000); };
+  ws.onerror = () => setConn(false);
+  ws.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    if (msg.event === 'slot_updated') {
+      log(`Live update: slot ${msg.slot_id} now ${msg.booked_count}/${msg.capacity} booked`, 'ok');
+      fetchSlots();
+      const card = document.getElementById(`slot-${msg.slot_id}`);
+      if (card) { card.classList.add('just-updated'); setTimeout(() => card.classList.remove('just-updated'), 900); }
+    }
+    if (msg.event === 'waitlist_promoted') {
+      log(`Waitlist promotion: User ${msg.promoted_user_id} auto-booked into slot ${msg.slot_id} (booking #${msg.promoted_booking_id})`, 'ok');
+      const banner = document.getElementById('promoBanner');
+      banner.innerHTML = `<div class="promo-banner">🎉 User ${msg.promoted_user_id} was automatically moved from the waitlist into a confirmed spot (booking #${msg.promoted_booking_id})</div>`;
+      setTimeout(() => { banner.innerHTML = ''; }, 6000);
+      fetchSlots();
+    }
+  };
+}
+document.getElementById('refreshBtn').addEventListener('click', fetchSlots);
+populateUsers();
+fetchSlots();
+connectWebSocket();
+</script>
+</body>
+</html>
